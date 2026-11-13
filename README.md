@@ -4,42 +4,77 @@ Inventory Reservation Lab is a full-stack project focused on stock consistency d
 
 ## Current status
 
-The Spring Boot backend exposes a health endpoint, and the React frontend displays the backend connection status. The order API, inventory reservations, and payment flow are planned.
+The PostgreSQL schema defines inventory, orders, and order items. The Spring Boot inventory repository uses a single conditional update to reserve stock when enough units are available. Integration tests cover insufficient stock and exact-stock reservations against PostgreSQL.
+
+The React frontend displays backend health. Order creation and payment processing are on the roadmap.
 
 ## Repository layout
 
 | Directory | Stack | Responsibility |
 | --- | --- | --- |
-| [`backend/`](backend/) | Java 21, Spring Boot, Maven | HTTP server and health endpoint |
+| [`backend/`](backend/) | Java 21, Spring Boot, Maven | HTTP server, inventory repository, and integration tests |
 | [`frontend/`](frontend/) | React, TypeScript, Vite | Web UI and local development proxy |
+| [`db/`](db/) | PostgreSQL | Schema for inventory, orders, and order items |
 
 During local development, the browser requests `/actuator/health` from Vite on port `5173`. Vite forwards the request to Spring Boot on port `8080`.
 
 ## Run locally
 
-The project has been verified with Java 21, Maven 3.9, and Node.js 24. Run the backend and frontend in separate terminals from the repository root.
+Use Java 21, Maven 3.9, Node.js 24, and PostgreSQL 17. The examples below use PowerShell from the repository root.
+
+**Database**
+
+Start a local PostgreSQL instance with Docker. Replace `local_dev_password` with a password for your local container.
+
+```powershell
+$env:POSTGRES_PASSWORD = 'local_dev_password'
+docker run -d --name orderflow-db -e POSTGRES_USER=orderflow -e POSTGRES_DB=orderflow -e POSTGRES_PASSWORD -p 127.0.0.1:5432:5432 -v orderflow-pgdata:/var/lib/postgresql/data postgres:17
+docker exec orderflow-db pg_isready -h 127.0.0.1 -U orderflow -d orderflow
+```
+
+Once PostgreSQL reports `accepting connections`, apply the schema once to the new database.
+
+```powershell
+Get-Content -Raw .\db\schema.sql | docker exec -i orderflow-db psql -U orderflow -d orderflow -v ON_ERROR_STOP=1 --single-transaction -f -
+```
+
+If you already have this container, reuse it and start it with `docker start orderflow-db` when it is stopped.
 
 **Backend**
 
-```sh
-cd backend
-mvn spring-boot:run
+In the terminal where you set `POSTGRES_PASSWORD`, configure the backend to connect to PostgreSQL.
+
+```powershell
+$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://127.0.0.1:5432/orderflow'
+$env:SPRING_DATASOURCE_USERNAME = 'orderflow'
+$env:SPRING_DATASOURCE_PASSWORD = $env:POSTGRES_PASSWORD
+mvn -f backend/pom.xml spring-boot:run
 ```
 
-The [health endpoint](http://127.0.0.1:8080/actuator/health) should return a JSON response with `"status": "UP"`.
+Set `SPRING_DATASOURCE_PASSWORD` to the existing container's password if reusing a database. The [health endpoint](http://127.0.0.1:8080/actuator/health) should return a JSON response with `"status": "UP"`.
 
 **Frontend**
 
-```sh
+In a separate terminal, run the following commands from the repository root.
+
+```powershell
 cd frontend
-npm ci
-npm run dev
+npm.cmd ci
+npm.cmd run dev
 ```
 
-In Windows PowerShell, `npm.cmd` can be used for both npm commands. Open the [web UI](http://127.0.0.1:5173/) to check the backend connection status.
+Open the [web UI](http://127.0.0.1:5173/) to check the backend connection status.
+
+## Integration tests
+
+With PostgreSQL running and the schema applied, run the tests from the repository root in a terminal with the same `SPRING_DATASOURCE_*` variables. Each test rolls back its database changes.
+
+```powershell
+mvn -f backend/pom.xml test
+```
 
 ## Roadmap
 
-- **Orders and inventory.** Store orders, order items, and inventory in PostgreSQL. Create orders and reserve stock in one transaction. Use a conditional stock update to prevent overselling and verify it with concurrent requests.
+- **Order creation.** Add an order API that reserves stock and writes the order and its items in one transaction. Verify that concurrent orders cannot oversell stock.
 - **Asynchronous processing.** Publish order events to Kafka through a transactional outbox. Make consumers idempotent and release reservations when simulated payments fail.
 - **Status updates and verification.** Stream order status changes to the browser with server-sent events. Add Redis caching for selected reads, operational metrics, and integration tests for concurrency and failure recovery.
