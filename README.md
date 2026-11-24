@@ -4,15 +4,15 @@ Inventory Reservation Lab is a full-stack project focused on stock consistency d
 
 ## Current status
 
-The PostgreSQL schema defines inventory, orders, and order items. The Spring Boot inventory repository uses a single conditional update to reserve stock when enough units are available. Integration tests cover insufficient stock and exact-stock reservations against PostgreSQL.
+The Spring Boot API creates an order, writes its item, and reserves stock in one PostgreSQL transaction. A conditional stock update only succeeds when enough units are available. PostgreSQL integration tests cover inventory reservations, successful order creation, and rollback when writing the order item fails.
 
-The React frontend displays backend health. Order creation and payment processing are on the roadmap.
+The React frontend displays backend health. Order submission is available through the API.
 
 ## Repository layout
 
 | Directory | Stack | Responsibility |
 | --- | --- | --- |
-| [`backend/`](backend/) | Java 21, Spring Boot, Maven | HTTP server, inventory repository, and integration tests |
+| [`backend/`](backend/) | Java 21, Spring Boot, Maven | Order API, inventory reservations, and integration tests |
 | [`frontend/`](frontend/) | React, TypeScript, Vite | Web UI and local development proxy |
 | [`db/`](db/) | PostgreSQL | Schema for inventory, orders, and order items |
 
@@ -65,9 +65,27 @@ npm.cmd run dev
 
 Open the [web UI](http://127.0.0.1:5173/) to check the backend connection status.
 
+## Order API
+
+`POST /api/orders` accepts a non-blank `sku` and a positive integer `quantity`. To try it locally, add a sample SKU and submit an order while the backend is running.
+
+```powershell
+docker exec orderflow-db psql -U orderflow -d orderflow -c "INSERT INTO inventory (sku, available_quantity) VALUES ('DEMO-KB-001', 5) ON CONFLICT (sku) DO NOTHING;"
+$body = @{ sku = 'DEMO-KB-001'; quantity = 2 } | ConvertTo-Json
+$body | curl.exe -i -H 'Content-Type: application/json' --data-binary '@-' http://127.0.0.1:8080/api/orders
+```
+
+| Status | Result |
+| --- | --- |
+| `201 Created` | The order is reserved. The response contains its ID, for example `{"orderId": 1}`. |
+| `400 Bad Request` | The request is invalid, for example when the SKU is blank or the quantity is missing or zero. |
+| `409 Conflict` | The requested stock could not be reserved. The response includes an error message. |
+
+Successful requests consume stock, so repeated requests can eventually return `409`.
+
 ## Integration tests
 
-With PostgreSQL running and the schema applied, run the tests from the repository root in a terminal with the same `SPRING_DATASOURCE_*` variables. Each test rolls back its database changes.
+With PostgreSQL running and the schema applied, run the tests from the repository root in a terminal with the same `SPRING_DATASOURCE_*` variables. The tests roll back or clean up their fixture data.
 
 ```powershell
 mvn -f backend/pom.xml test
@@ -75,6 +93,6 @@ mvn -f backend/pom.xml test
 
 ## Roadmap
 
-- **Order creation.** Add an order API that reserves stock and writes the order and its items in one transaction. Verify that concurrent orders cannot oversell stock.
+- **Concurrent orders.** Verify that requests competing for the last unit cannot oversell stock.
 - **Asynchronous processing.** Publish order events to Kafka through a transactional outbox. Make consumers idempotent and release reservations when simulated payments fail.
-- **Status updates and verification.** Stream order status changes to the browser with server-sent events. Add Redis caching for selected reads, operational metrics, and integration tests for concurrency and failure recovery.
+- **Status updates and monitoring.** Stream order status changes to the browser with server-sent events. Add Redis caching for selected reads, operational metrics, and failure recovery tests.
