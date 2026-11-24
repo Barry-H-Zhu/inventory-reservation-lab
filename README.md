@@ -87,12 +87,13 @@ Successful requests consume stock, so repeated requests can eventually return `4
 
 With PostgreSQL running and the schema applied, run the tests from the repository root in a terminal with the same `SPRING_DATASOURCE_*` variables. The tests roll back or clean up their fixture data.
 
+The concurrency test starts two order attempts for the last unit of a SKU. It verifies that exactly one succeeds, one order item is recorded, and available stock reaches zero.
+
 ```powershell
 mvn -f backend/pom.xml test
 ```
 
 ## Roadmap
 
-- **Concurrent orders.** Verify that requests competing for the last unit cannot oversell stock.
 - **Asynchronous processing.** Publish order events to Kafka through a transactional outbox. Make consumers idempotent and release reservations when simulated payments fail.
 - **Status updates and monitoring.** Stream order status changes to the browser with server-sent events. Add Redis caching for selected reads, operational metrics, and failure recovery tests.

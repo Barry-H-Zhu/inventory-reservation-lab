@@ -7,6 +7,17 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,5 +100,60 @@ class OrderServiceTest {
         } finally {
             jdbcTemplate.update("DELETE FROM inventory WHERE sku = ?", sku);
         }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void onlyOneOrderCanReserveTheLastUnit() throws Exception {
+        String sku = "TEST-RACE-" + UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO inventory (sku, available_quantity) VALUES (?, ?)",
+                sku, 1
+        );
+
+        CyclicBarrier start = new CyclicBarrier(2);
+
+        try (ExecutorService buyers = Executors.newFixedThreadPool(2)) {
+            Future<Boolean> first = buyers.submit(buyLastUnit(sku, start));
+            Future<Boolean> second = buyers.submit(buyLastUnit(sku, start));
+
+            boolean firstSucceeded = first.get(10, TimeUnit.SECONDS);
+            boolean secondSucceeded = second.get(10, TimeUnit.SECONDS);
+            assertNotEquals(firstSucceeded, secondSucceeded);
+
+            Integer remaining = jdbcTemplate.queryForObject(
+                    "SELECT available_quantity FROM inventory WHERE sku = ?",
+                    Integer.class, sku
+            );
+            assertEquals(0, remaining);
+
+            Integer quantity = jdbcTemplate.queryForObject(
+                    "SELECT quantity FROM order_items WHERE sku = ?",
+                    Integer.class, sku
+            );
+            assertEquals(1, quantity);
+        } finally {
+            var orderIds = jdbcTemplate.queryForList(
+                    "DELETE FROM order_items WHERE sku = ? RETURNING order_id",
+                    Long.class, sku
+            );
+            for (long orderId : orderIds) {
+                jdbcTemplate.update("DELETE FROM orders WHERE id = ?", orderId);
+            }
+            jdbcTemplate.update("DELETE FROM inventory WHERE sku = ?", sku);
+        }
+    }
+
+    private Callable<Boolean> buyLastUnit(String sku, CyclicBarrier start) {
+        return () -> {
+            start.await(5, TimeUnit.SECONDS);
+
+            try {
+                orderService.placeOrder(sku, 1);
+                return true;
+            } catch (StockUnavailableException exception) {
+                return false;
+            }
+        };
     }
 }
