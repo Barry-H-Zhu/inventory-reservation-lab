@@ -1,7 +1,12 @@
 package com.orderflow.order;
 
+import java.util.Optional;
+
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -45,4 +50,19 @@ public class OrderController {
     }
 
     public record ErrorResponse(String message) {}
+
+    @GetMapping("/api/orders/{orderId}")
+    public ResponseEntity<OrderStatusResponse> getOrderStatus(
+            @PathVariable("orderId") long orderId
+    ) {
+        Optional<String> status = orderService.findOrderStatus(orderId);
+
+        if (status.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(new OrderStatusResponse(orderId, status.get()));
+    }
+
+    public record OrderStatusResponse(long orderId, String status) {}
 }

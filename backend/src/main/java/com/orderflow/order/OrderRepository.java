@@ -1,5 +1,8 @@
 package com.orderflow.order;
 
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -30,5 +33,13 @@ public class OrderRepository {
                 """;
 
         jdbcTemplate.update(sql, orderId, sku, quantity);
+    }
+
+    public Optional<String> findStatusById(long orderId) {
+        String sql = "SELECT status FROM orders WHERE id = ?";
+
+        List<String> statuses = jdbcTemplate.queryForList(sql, String.class, orderId);
+
+        return statuses.stream().findFirst();
     }
 }

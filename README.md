@@ -6,7 +6,7 @@ Inventory Reservation Lab is a full-stack project focused on stock consistency d
 
 The Spring Boot API creates an order, writes its item, and reserves stock in one PostgreSQL transaction. A conditional stock update only succeeds when enough units are available. PostgreSQL integration tests cover inventory reservations, successful order creation, and rollback when writing the order item fails.
 
-The React frontend displays backend health. Order submission is available through the API.
+The React frontend displays backend health. Clients can submit orders and look up their status through the API.
 
 ## Repository layout
 
@@ -82,6 +82,17 @@ $body | curl.exe -i -H 'Content-Type: application/json' --data-binary '@-' http:
 | `409 Conflict` | The requested stock could not be reserved. The response includes an error message. |
 
 Successful requests consume stock, so repeated requests can eventually return `409`.
+
+`GET /api/orders/{orderId}` returns the current status of an order. Use the ID returned by the create request in place of `1` in this example.
+
+```powershell
+curl.exe -i http://127.0.0.1:8080/api/orders/1
+```
+
+| Status | Result |
+| --- | --- |
+| `200 OK` | The response contains the order ID and status, for example `{"orderId": 1, "status": "RESERVED"}`. |
+| `404 Not Found` | No order exists with that ID. The response body is empty. |
 
 ## Integration tests
 
