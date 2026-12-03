@@ -2,6 +2,7 @@ package com.orderflow.order;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verify;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,11 +57,8 @@ class OrderServiceTest {
         );
         assertEquals(3, remaining);
 
-        String status = jdbcTemplate.queryForObject(
-            "SELECT status FROM orders WHERE id = ?",
-            String.class, orderId
-        );
-        assertEquals("RESERVED", status);
+        Optional<String> status = orderService.findOrderStatus(orderId);
+        assertEquals(Optional.of("RESERVED"), status);
 
         Integer quantity = jdbcTemplate.queryForObject(
             "SELECT quantity FROM order_items WHERE order_id = ? AND sku = ?",
@@ -155,5 +154,14 @@ class OrderServiceTest {
                 return false;
             }
         };
+    }
+
+    @Test
+    void returnsEmptyWhenOrderDoesNotExist() {
+        long missingOrderId = -1L;
+
+        Optional<String> status = orderService.findOrderStatus(missingOrderId);
+
+        assertTrue(status.isEmpty());
     }
 }

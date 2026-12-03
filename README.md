@@ -6,7 +6,7 @@ Inventory Reservation Lab is a full-stack project focused on stock consistency d
 
 The Spring Boot API creates an order, writes its item, and reserves stock in one PostgreSQL transaction. A conditional stock update only succeeds when enough units are available. PostgreSQL integration tests cover inventory reservations, successful order creation, and rollback when writing the order item fails.
 
-The React frontend displays backend health. Clients can submit orders and look up their status through the API.
+The React frontend displays backend health and lets users look up an order by ID. Clients can submit orders through the API.
 
 ## Repository layout
 
@@ -16,7 +16,7 @@ The React frontend displays backend health. Clients can submit orders and look u
 | [`frontend/`](frontend/) | React, TypeScript, Vite | Web UI and local development proxy |
 | [`db/`](db/) | PostgreSQL | Schema for inventory, orders, and order items |
 
-During local development, the browser requests `/actuator/health` from Vite on port `5173`. Vite forwards the request to Spring Boot on port `8080`.
+During local development, Vite on port `5173` forwards requests for `/actuator/health` and `/api` to Spring Boot on port `8080`.
 
 ## Run locally
 
@@ -63,7 +63,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the [web UI](http://127.0.0.1:5173/) to check the backend connection status.
+Open the [web UI](http://127.0.0.1:5173/) to check the backend connection status. Create an order using the API example below, enter the returned order ID in the lookup field, and click **查询订单** (Look up order). The page displays the order ID and status, or indicates that the order was not found.
 
 ## Order API
 
@@ -98,7 +98,7 @@ curl.exe -i http://127.0.0.1:8080/api/orders/1
 
 With PostgreSQL running and the schema applied, run the tests from the repository root in a terminal with the same `SPRING_DATASOURCE_*` variables. The tests roll back or clean up their fixture data.
 
-The concurrency test starts two order attempts for the last unit of a SKU. It verifies that exactly one succeeds, one order item is recorded, and available stock reaches zero.
+The concurrency test starts two order attempts for the last unit of a SKU. It verifies that exactly one succeeds, one order item is recorded, and available stock reaches zero. Order status tests cover an existing order and an unknown ID.
 
 ```powershell
 mvn -f backend/pom.xml test
