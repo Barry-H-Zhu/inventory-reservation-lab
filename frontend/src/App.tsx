@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 
 export function App() {
   const [status, setStatus] = useState('正在检查后端连接…');
 
   const [orderMessage, setOrderMessage] = useState('');
 
-  const [orderIdInput, setOrderIdInput] = useState('8');
+  const [orderIdInput, setOrderIdInput] = useState('');
+
+  const [skuInput, setSkuInput] = useState('');
+
+  const [quantityInput, setQuantityInput] = useState('1');
+
+  const [createOrderMessage, setCreateOrderMessage] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,10 +65,62 @@ export function App() {
     }
   }
 
+  async function handleCreateOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sku: skuInput.trim(),
+        quantity: Number(quantityInput),
+      }),
+    });
+
+    if (response.status === 409) {
+      setCreateOrderMessage('库存不足，无法创建订单');
+      return;
+    }
+
+    if (!response.ok) {
+      setCreateOrderMessage('创建订单失败');
+      return;
+    }
+
+    const { orderId } = await response.json();
+
+    setCreateOrderMessage(`订单创建成功，订单号：${orderId}`);
+
+    setOrderIdInput(String(orderId));
+  }
+
   return (
     <main>
       <h1>OrderFlow</h1>
       <p role="status">{status}</p>
+
+      <form onSubmit={handleCreateOrder}>
+        <label>
+          商品编号
+          <input
+            value={skuInput}
+            onChange={(event) => setSkuInput(event.target.value)}
+          />
+        </label>
+        <label>
+          数量
+          <input
+            type="number"
+            inputMode="numeric"
+            value={quantityInput}
+            onChange={(event) => setQuantityInput(event.target.value)}
+          />
+        </label>
+        <button type="submit">创建订单</button>
+        <p role="status">{createOrderMessage}</p>
+      </form>
 
       <label>
         订单号

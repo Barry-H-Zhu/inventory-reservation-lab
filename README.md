@@ -6,7 +6,7 @@ Inventory Reservation Lab is a full-stack project focused on stock consistency d
 
 The Spring Boot API creates an order, writes its item, and reserves stock in one PostgreSQL transaction. A conditional stock update only succeeds when enough units are available. PostgreSQL integration tests cover inventory reservations, successful order creation, and rollback when writing the order item fails.
 
-The React frontend displays backend health and lets users look up an order by ID. Clients can submit orders through the API.
+The React frontend displays backend health and lets users create orders and look them up by ID.
 
 ## Repository layout
 
@@ -63,14 +63,19 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open the [web UI](http://127.0.0.1:5173/) to check the backend connection status. Create an order using the API example below, enter the returned order ID in the lookup field, and click **查询订单** (Look up order). The page displays the order ID and status, or indicates that the order was not found.
-
-## Order API
-
-`POST /api/orders` accepts a non-blank `sku` and a positive integer `quantity`. To try it locally, add a sample SKU and submit an order while the backend is running.
+Add a sample SKU to a new database before trying the order form.
 
 ```powershell
 docker exec orderflow-db psql -U orderflow -d orderflow -c "INSERT INTO inventory (sku, available_quantity) VALUES ('DEMO-KB-001', 5) ON CONFLICT (sku) DO NOTHING;"
+```
+
+Open the [web UI](http://127.0.0.1:5173/), enter `DEMO-KB-001` and a quantity, then click **创建订单** (Create order). A successful submission shows the new order ID and fills in the lookup field. Click **查询订单** (Look up order) to see the order status. If the requested stock is unavailable, the form displays a stock error.
+
+## Order API
+
+`POST /api/orders` accepts a non-blank `sku` and a positive integer `quantity`. With the sample SKU from the local setup and the backend running, submit an order from PowerShell.
+
+```powershell
 $body = @{ sku = 'DEMO-KB-001'; quantity = 2 } | ConvertTo-Json
 $body | curl.exe -i -H 'Content-Type: application/json' --data-binary '@-' http://127.0.0.1:8080/api/orders
 ```
