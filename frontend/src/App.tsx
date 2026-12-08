@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
 export function App() {
-  const [status, setStatus] = useState('正在检查后端连接…');
+  const [status, setStatus] = useState('Checking backend connection…');
 
   const [orderMessage, setOrderMessage] = useState('');
 
@@ -13,6 +13,8 @@ export function App() {
   const [quantityInput, setQuantityInput] = useState('1');
 
   const [createOrderMessage, setCreateOrderMessage] = useState('');
+
+  const [inventory, setInventory] = useState<{ sku: string; availableQuantity: number }[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -25,10 +27,10 @@ export function App() {
         const health: { status?: string } | null = await response.json();
         const isUp = response.ok && health?.status === 'UP';
 
-        setStatus(isUp ? '后端已连接' : '后端暂不可用');
+        setStatus(isUp ? 'Backend connected' : 'Backend unavailable');
       } catch {
         if (!controller.signal.aborted) {
-          setStatus('后端暂不可用');
+          setStatus('Backend unavailable');
         }
       }
     }
@@ -42,26 +44,41 @@ export function App() {
       const orderId = orderIdInput.trim();
 
       if (/^[1-9]\d*$/.test(orderId) === false) {
-        setOrderMessage('请输入有效的订单号');
+        setOrderMessage('Enter a valid order ID.');
         return;
       }
 
       const response = await fetch('/api/orders/' + orderId);
 
       if (response.status === 404) {
-        setOrderMessage('未找到订单');
+        setOrderMessage('Order not found.');
         return;
       }
 
       if (!response.ok) {
-        setOrderMessage('查询订单失败');
+        setOrderMessage('Unable to look up the order.');
         return;
       }
 
       const order: { orderId: number; status: string } = await response.json();
-      setOrderMessage(`订单 ${order.orderId}: ${order.status}`);
+      setOrderMessage(`Order ${order.orderId}: ${order.status}`);
     } catch {
-      setOrderMessage('查询订单失败');
+      setOrderMessage('Unable to look up the order.');
+    }
+  }
+
+  async function loadInventory() {
+    try {
+      const response = await fetch('/api/inventory');
+
+      if (!response.ok) {
+        throw new Error(`Inventory request failed (HTTP ${response.status})`);
+      }
+
+      const items: { sku: string; availableQuantity: number }[] = await response.json();
+      setInventory(items);
+    } catch (error) {
+      console.error('Unable to load inventory', error);
     }
   }
 
@@ -80,18 +97,18 @@ export function App() {
     });
 
     if (response.status === 409) {
-      setCreateOrderMessage('库存不足，无法创建订单');
+      setCreateOrderMessage('Not enough stock to create the order.');
       return;
     }
 
     if (!response.ok) {
-      setCreateOrderMessage('创建订单失败');
+      setCreateOrderMessage('Unable to create the order.');
       return;
     }
 
     const { orderId } = await response.json();
 
-    setCreateOrderMessage(`订单创建成功，订单号：${orderId}`);
+    setCreateOrderMessage(`Order ${orderId} created.`);
 
     setOrderIdInput(String(orderId));
   }
@@ -103,14 +120,14 @@ export function App() {
 
       <form onSubmit={handleCreateOrder}>
         <label>
-          商品编号
+          SKU
           <input
             value={skuInput}
             onChange={(event) => setSkuInput(event.target.value)}
           />
         </label>
         <label>
-          数量
+          Quantity
           <input
             type="number"
             inputMode="numeric"
@@ -118,12 +135,21 @@ export function App() {
             onChange={(event) => setQuantityInput(event.target.value)}
           />
         </label>
-        <button type="submit">创建订单</button>
+        <button type="submit">Create order</button>
         <p role="status">{createOrderMessage}</p>
+
+        <button type="button" onClick={loadInventory}>Refresh inventory</button>
+        <ul>
+          {inventory.map((item) => (
+            <li key={item.sku}>
+              {item.sku}: {item.availableQuantity}
+            </li>
+          ))}
+        </ul>
       </form>
 
       <label>
-        订单号
+        Order ID
         <input
           inputMode="numeric"
           value={orderIdInput}
@@ -131,7 +157,7 @@ export function App() {
         />
       </label>
 
-      <button type="button" onClick={lookupOrder}>查询订单</button>
+      <button type="button" onClick={lookupOrder}>Look up order</button>
       <p role="status">{orderMessage}</p>
     </main>
   );

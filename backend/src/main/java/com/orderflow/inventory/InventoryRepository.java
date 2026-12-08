@@ -3,6 +3,8 @@ package com.orderflow.inventory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public class InventoryRepository {
     private final JdbcTemplate jdbcTemplate;
@@ -26,5 +28,19 @@ public class InventoryRepository {
         int updatedLines = jdbcTemplate.update(sql, quantity, sku, quantity);
 
         return updatedLines > 0;
+    }
+
+    public record InventoryItem(String sku, int availableQuantity) {}
+
+    public List<InventoryItem> findAll() {
+        String sql = """
+                SELECT sku, available_quantity
+                FROM inventory
+                ORDER BY sku;
+                """;
+
+        List<InventoryItem> itemList = jdbcTemplate.query(sql,
+            (rs, rowNum) -> new InventoryItem(rs.getString("sku"), rs.getInt("available_quantity")));
+        return itemList;
     }
 }

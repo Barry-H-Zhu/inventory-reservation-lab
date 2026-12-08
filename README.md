@@ -6,7 +6,7 @@ Inventory Reservation Lab is a full-stack project focused on stock consistency d
 
 The Spring Boot API creates an order, writes its item, and reserves stock in one PostgreSQL transaction. A conditional stock update only succeeds when enough units are available. PostgreSQL integration tests cover inventory reservations, successful order creation, and rollback when writing the order item fails.
 
-The React frontend displays backend health and lets users create orders and look them up by ID.
+The React frontend displays backend health and lets users browse inventory, create orders, and look them up by ID.
 
 ## Repository layout
 
@@ -69,7 +69,11 @@ Add a sample SKU to a new database before trying the order form.
 docker exec orderflow-db psql -U orderflow -d orderflow -c "INSERT INTO inventory (sku, available_quantity) VALUES ('DEMO-KB-001', 5) ON CONFLICT (sku) DO NOTHING;"
 ```
 
-Open the [web UI](http://127.0.0.1:5173/), enter `DEMO-KB-001` and a quantity, then click **创建订单** (Create order). A successful submission shows the new order ID and fills in the lookup field. Click **查询订单** (Look up order) to see the order status. If the requested stock is unavailable, the form displays a stock error.
+Open the [web UI](http://127.0.0.1:5173/) and click **Refresh inventory** to see all SKUs and their available quantities. Enter `DEMO-KB-001` and a quantity, then click **Create order**. A successful submission shows the new order ID and fills in the lookup field. Click **Look up order** to see the order status. If the requested stock is unavailable, the form displays a stock error.
+
+## Inventory API
+
+`GET /api/inventory` returns a JSON array sorted by SKU. Each item contains `sku` and `availableQuantity`. Out-of-stock items appear with a quantity of zero.
 
 ## Order API
 
